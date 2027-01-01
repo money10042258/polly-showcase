@@ -1,83 +1,672 @@
-<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Polly 韌性函式庫 展示站（非原版）</title><style>
-*{box-sizing:border-box}body{margin:0;font-family:system-ui,'Noto Sans TC',sans-serif;background:#0f172a;color:#e2e8f0;line-height:1.6}
-.wrap{max-width:1080px;margin:0 auto;padding:20px}
+<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Polly 韌性函式庫學習展示站（非原版）— Retry／熔斷／逾時模擬器</title>
+<meta name="description" content="Polly 學習展示：可調參數的 Retry、Circuit Breaker、Timeout、Fallback 真模擬，含圖表、對照組與 C# 程式碼產生器。不是原版軟體。">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,'Noto Sans TC','Microsoft JhengHei',sans-serif;background:#0f172a;color:#e2e8f0;line-height:1.65}
+.wrap{max-width:1180px;margin:0 auto;padding:18px}
 .banner{background:#78350f;border:2px solid #f59e0b;color:#fef3c7;padding:14px 18px;border-radius:12px;font-weight:700}
-h1{font-size:2rem;margin:.6em 0 .2em}h2{margin-top:1.6em;border-bottom:2px solid #334155;padding-bottom:6px}
-a{color:#7dd3fc}.card{background:#1e293b;border:1px solid #334155;border-radius:12px;padding:16px;margin:14px 0}
-button{background:#2563eb;color:#fff;border:0;padding:8px 16px;border-radius:8px;cursor:pointer;font-size:1rem;margin:4px}
-button:hover{background:#1d4ed8}button.ghost{background:#334155}button.on{background:#059669}
-input,textarea,select{background:#0f172a;color:#e2e8f0;border:1px solid #475569;border-radius:8px;padding:8px;width:100%;margin:4px 0;font-size:1rem}
-textarea{min-height:90px;font-family:ui-monospace,monospace}pre{background:#020617;padding:14px;border-radius:10px;overflow:auto;white-space:pre-wrap;word-break:break-all}
-table{width:100%;border-collapse:collapse}td,th{border:1px solid #334155;padding:7px 10px;text-align:left;vertical-align:top}
-.badge{display:inline-block;padding:1px 9px;border-radius:99px;font-size:.85em;font-weight:700;white-space:nowrap}
+h1{font-size:2rem;margin:.55em 0 .15em}h2{margin-top:1.7em;border-bottom:2px solid #334155;padding-bottom:6px}
+h3{margin:1.1em 0 .35em;color:#bae6fd}a{color:#7dd3fc}
+.card{background:#1e293b;border:1px solid #334155;border-radius:12px;padding:16px;margin:14px 0}
+button{background:#2563eb;color:#fff;border:0;padding:9px 16px;border-radius:8px;cursor:pointer;font-size:1rem;margin:4px}
+button:hover{background:#1d4ed8}button.ghost{background:#334155}button.on{background:#059669}button:disabled{opacity:.45;cursor:not-allowed}
+input,select{background:#0f172a;color:#e2e8f0;border:1px solid #475569;border-radius:8px;padding:9px;width:100%;margin:4px 0;font-size:1rem}
+input[type=checkbox]{width:auto;transform:scale(1.25);margin-right:6px}
+pre{background:#020617;padding:14px;border-radius:10px;overflow:auto;white-space:pre-wrap;word-break:break-word;font-family:ui-monospace,Consolas,monospace;font-size:.92rem;line-height:1.55}
+table{width:100%;border-collapse:collapse;margin:8px 0}td,th{border:1px solid #334155;padding:7px 10px;text-align:left;vertical-align:top}
+th{background:#0f172a}.badge{display:inline-block;padding:1px 9px;border-radius:99px;font-size:.85em;font-weight:700;white-space:nowrap}
 .real{background:#065f46;color:#a7f3d0}.sub{background:#713f12;color:#fde68a}.mock{background:#581c87;color:#e9d5ff}.blocked{background:#7f1d1d;color:#fecaca}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
-label{font-weight:700}.small{color:#94a3b8;font-size:.92em}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.row>*{flex:1}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}.row>*{flex:1;min-width:160px}
+.small{color:#94a3b8;font-size:.92em}label{font-weight:700}
+.kpi{font-size:1.65rem;font-weight:800;color:#6ee7b7}
+canvas{width:100%;height:260px;background:#020617;border:1px solid #334155;border-radius:10px}
+.lamp{display:inline-block;width:20px;height:20px;border-radius:50%;vertical-align:middle;margin-right:8px;border:2px solid #e2e8f0}
+.lamp.closed{background:#10b981}.lamp.open{background:#ef4444}.lamp.half{background:#f59e0b}
+code{background:#0f172a;padding:1px 6px;border-radius:5px;font-family:ui-monospace,monospace;color:#fde68a}
+.ok{color:#6ee7b7;font-weight:700}.bad{color:#fca5a5;font-weight:700}.warn{color:#fcd34d;font-weight:700}
+.logbox{max-height:380px;overflow:auto}
+@media(max-width:820px){h1{font-size:1.55rem}}
 </style></head><body><div class="wrap">
-<div class="banner">⚠️ 誠實標示：本站是依原版公開文件／README 規格重現的教學展示頁，<u>不是原版軟體</u>，沒有執行或安裝原版。標 🎭mock 的是假資料示範、⛔blocked 是瀏覽器單檔做不到的原版功能，請勿當成原版在跑。</div>
-<h1>Polly 韌性函式庫</h1>
-<p>.NET 韌性與暫時性故障處理函式庫：Retry、斷路器、Timeout、Fallback 等策略組進一條 pipeline。下面模擬器狀態機是真的。</p>
-<p class="small">原版 repo：<a href="https://github.com/App-vNext/Polly" target="_blank" rel="noopener">https://github.com/App-vNext/Polly</a>　｜　星數約 約 1.4 萬（14,262）（2026-12-30 ledger 查證）　｜　覆蓋清單 共 16 項：✅真能操作 4、🟡子集 3、🎭mock示範 1、⛔blocked 8</p>
+<div class="banner">⚠️ 誠實標示：這是「學習展示站」，<u>不是 Polly 原版函式庫</u>，沒有安裝或執行原版，也沒有真的去呼叫任何外部服務。被呼叫的「假服務」是頁面裡用亂數種子產生的模擬（🎭示範資料）；但 Retry 退避計算、Circuit Breaker 開／關／半開狀態機、Timeout 判定、Fallback、批次統計與圖表、C# 程式碼產生，全部是真的邏輯在跑。模擬數字用來理解策略取捨，不能當成你正式環境的效能保證。</div>
 
-<h2>🛡️ 韌性策略模擬器（邏輯是真的，外部服務是假的）</h2>
+<h1>Polly 韌性函式庫 — Retry／熔斷／逾時模擬器</h1>
+<p>一句話講清 Polly 在做什麼：你的程式呼叫外部服務（API、資料庫）時，對方偶爾會逾時、回 500、或整個掛掉。Polly 讓你把「失敗了怎麼辦」寫成一條<b>韌性管線（resilience pipeline）</b>：先重試幾次、每次等久一點（Retry＋退避）、連續失敗就暫時停止呼叫讓對方喘息（Circuit Breaker，熔斷器／斷路器）、單次呼叫不許拖太久（Timeout，逾時）、全都失敗就回一個備案值（Fallback，降級備案）。本站讓你親手調參數，看成功率與延遲怎麼被這些策略拉扯。</p>
+<p class="small">原版 repo：<a href="https://github.com/App-vNext/Polly" target="_blank" rel="noopener">https://github.com/App-vNext/Polly</a>（App-vNext/Polly，.NET 韌性與暫時性故障處理函式庫）。星數約 1.4 萬（2026-12-30 查證紀錄，非即時數字）。</p>
+
+<h2>① 先選情境，或自己調參數</h2>
+<div class="card">
+<p><b>一鍵情境（按了會填好參數並立刻跑批次模擬）：</b></p>
+<p>
+<button class="preset" data-p="stable">🟢 穩定服務</button>
+<button class="preset" data-p="flaky">🟡 網路抖動（偶發失敗）</button>
+<button class="preset" data-p="halfdown">🟠 服務半掛（高失敗率）</button>
+<button class="preset" data-p="down">🔴 服務完全掛掉</button>
+<button class="preset" data-p="slow">🐢 慢服務（常逾時）</button>
+<button class="preset ghost" data-p="none">🚫 無保護（對照）</button>
+</p>
+<h3>假服務設定（被呼叫的那一端）</h3>
+<div class="grid">
+<div><label for="failRate">單次嘗試失敗率 %</label><input id="failRate" type="number" min="0" max="100" value="40"></div>
+<div><label for="latencyMs">平均回應時間 ms</label><input id="latencyMs" type="number" min="1" max="10000" value="200"></div>
+<div><label for="latencyJitter">回應時間浮動 ±%</label><input id="latencyJitter" type="number" min="0" max="95" value="50"></div>
+<div><label for="arrivalMs">請求間隔 ms（上一請求結束後等多久送下一個）</label><input id="arrivalMs" type="number" min="0" max="10000" value="100"></div>
+</div>
+<h3>Retry（重試）設定</h3>
+<div class="grid">
+<div><label><input id="retryOn" type="checkbox" checked>啟用 Retry</label></div>
+<div><label for="retries">最多重試次數（不含第一次）</label><input id="retries" type="number" min="0" max="10" value="3"></div>
+<div><label for="backoffMs">退避基準等待 ms</label><input id="backoffMs" type="number" min="0" max="10000" value="200"></div>
+<div><label for="backoffType">退避方式</label><select id="backoffType">
+<option value="constant">固定（每次等一樣久）</option>
+<option value="linear">線性（200、400、600…）</option>
+<option value="exponential" selected>指數（200、400、800…）</option></select></div>
+<div><label for="jitterPct">退避隨機抖動 Jitter %</label><input id="jitterPct" type="number" min="0" max="100" value="25"></div>
+</div>
+<h3>Timeout（逾時）與 Fallback（備案）</h3>
+<div class="grid">
+<div><label><input id="timeoutOn" type="checkbox" checked>啟用 Timeout</label></div>
+<div><label for="timeoutMs">單次嘗試逾時上限 ms</label><input id="timeoutMs" type="number" min="10" max="30000" value="500"></div>
+<div><label><input id="fallbackOn" type="checkbox" checked>啟用 Fallback（失敗回備案值）</label></div>
+<div><label for="fallbackMs">備案處理時間 ms</label><input id="fallbackMs" type="number" min="0" max="5000" value="20"></div>
+</div>
+<h3>Circuit Breaker（熔斷器）設定</h3>
+<div class="grid">
+<div><label><input id="breakerOn" type="checkbox" checked>啟用熔斷器</label></div>
+<div><label for="breakerMode">觸發方式</label><select id="breakerMode">
+<option value="consecutive" selected>連續失敗次數（經典版）</option>
+<option value="ratio">失敗率視窗（Polly v8 風格）</option></select></div>
+<div><label for="breakerThreshold">連續失敗幾次就斷開</label><input id="breakerThreshold" type="number" min="1" max="100" value="8"></div>
+<div><label for="failureRatio">失敗率門檻 %（視窗模式）</label><input id="failureRatio" type="number" min="1" max="100" value="50"></div>
+<div><label for="samplingWindow">視窗大小（最近幾次結果）</label><input id="samplingWindow" type="number" min="2" max="200" value="20"></div>
+<div><label for="minThroughput">視窗最少樣本數</label><input id="minThroughput" type="number" min="1" max="200" value="10"></div>
+<div><label for="breakMs">斷開持續時間 ms（之後半開試探）</label><input id="breakMs" type="number" min="100" max="120000" value="5000"></div>
+<div><label for="pipelineOrder">管線順序（誰包誰）</label><select id="pipelineOrder">
+<option value="retryOutside" selected>Retry 包熔斷器（熔斷器看每次嘗試）</option>
+<option value="breakerOutside">熔斷器包 Retry（熔斷器看最終結果）</option></select></div>
+</div>
+<h3>批次模擬</h3>
+<div class="grid">
+<div><label for="requests">模擬請求數</label><input id="requests" type="number" min="1" max="5000" value="200"></div>
+<div><label for="seed">亂數種子（同種子結果可重現）</label><input id="seed" type="number" min="1" max="999999" value="42"></div>
+</div>
+<p><button id="runBtn" style="font-size:1.15rem;padding:12px 28px">▶ 跑批次模擬</button>
+<button id="compareBtn" class="ghost">跟「無保護」同種子對照</button></p>
+<p id="runMsg" class="small"></p>
+</div>
+
+<h2>② 結果：成功率與延遲被拉扯成什麼樣</h2>
 <div class="card">
 <div class="grid">
-<div><label>服務失敗率 %（假服務）</label><input id="fail" type="number" value="60" min="0" max="100"></div>
-<div><label>Retry 最多重試次數</label><input id="retries" type="number" value="3" min="0" max="10"></div>
-<div><label>退避倍數（每次等更久）</label><input id="backoff" type="number" value="2" min="1" max="5" step="0.5"></div>
-<div><label>斷路器：連續失敗幾次就跳閘</label><input id="cbThresh" type="number" value="3" min="1" max="10"></div>
-<div><label>Timeout 單次逾時 ms</label><input id="timeout" type="number" value="800" min="100" step="100"></div>
-<div><label>Fallback 備援值</label><input id="fallback" value="（快取的舊資料）"></div>
+<div><div class="kpi" id="kSuccess">-</div><div class="small">原始成功率（真的拿到服務回應）</div></div>
+<div><div class="kpi" id="kUserOk">-</div><div class="small">使用者最終成功率（含 Fallback 備案）</div></div>
+<div><div class="kpi" id="kAttempts">-</div><div class="small">總嘗試次數（含重試）</div></div>
+<div><div class="kpi" id="kTrips">-</div><div class="small">熔斷器斷開次數</div></div>
+<div><div class="kpi" id="kAvg">-</div><div class="small">平均延遲 ms（含退避等待）</div></div>
+<div><div class="kpi" id="kP95">-</div><div class="small">P95 延遲 ms（95% 請求比這快）</div></div>
 </div>
-<button onclick="callOnce()">▶ 呼叫一次（Retry+Timeout+Fallback）</button>
-<button onclick="callMany()">▶ 連呼叫 10 次（看斷路器跳閘）</button>
-<button class="ghost" onclick="resetCB()">重置斷路器</button>
-<p>斷路器狀態：<b id="cbState">Closed（正常放行）</b>　｜　統計：<span id="stats">成功 0 / 失敗 0 / 備援 0 / 被斷路器擋 0</span></p>
-<pre id="log">按上面按鈕開始。把失敗率拉到 100 再連呼叫，看斷路器怎麼跳閘保護下游。</pre></div>
-<div class="card"><h3>白話講</h3><p>網路服務偶爾會抽風：逾時、500、連不上。Polly 是 .NET 的「韌性函式庫」，讓你用流暢寫法把保護策略組進一條 pipeline：<b>Retry</b> 失敗自動重試（等越來越久＋隨機抖動）、<b>Circuit Breaker</b> 連續失敗就先跳閘別再打爆對方、<b>Timeout</b> 太久就放棄、<b>Fallback</b> 不行就給備援值、<b>Hedging</b> 同時發多路取最快、<b>Rate Limiter</b> 限流。上面模擬器把 Retry／斷路器／Timeout／Fallback 的狀態機用 JS 真跑一遍；假的只有「外部服務」本身。</p>
-<pre>// 原版 v8 寫法（示意，未執行）
-ResiliencePipeline pipeline = new ResiliencePipelineBuilder()
-    .AddRetry(new RetryStrategyOptions())
-    .AddTimeout(TimeSpan.FromSeconds(10))
-    .Build();
-await pipeline.ExecuteAsync(async token =&gt; { /* 你的呼叫 */ });</pre></div>
+<div id="resultTable"></div>
+<div id="compareTable"></div>
+</div>
+<div class="card"><h3 style="margin-top:0">圖表（由本次模擬資料即時繪製）</h3>
+<div class="grid">
+<div><h3>結果分布</h3><canvas id="chartOutcome" width="520" height="260"></canvas></div>
+<div><h3>延遲分布（直方圖）</h3><canvas id="chartLatency" width="520" height="260"></canvas></div>
+</div>
+<h3>每個請求的延遲（綠=成功、黃=Fallback、紅=失敗、灰=被熔斷擋下）</h3>
+<canvas id="chartTimeline" width="1100" height="260"></canvas>
+<p class="small">看圖訣竅：熔斷器斷開期間會出現一串貼近 0 的灰點（立刻被擋、不等服務）；重試成功但等很久的請求會在上方形成高點，P95 就是被這些高點拉上去的。</p>
+</div>
+<div class="card"><h3 style="margin-top:0">事件紀錄（前 120 筆）</h3>
+<div class="logbox"><table><thead><tr><th>模擬時間</th><th>請求</th><th>事件</th><th>細節</th></tr></thead><tbody id="eventBody"></tbody></table></div>
+<p><button id="dlCsv" class="ghost">下載本次模擬 CSV（每請求一列）</button></p></div>
 
-<h2>覆蓋清單（照原版 README 規格逐項盤點）</h2>
-<p class="small">共 16 項：✅真能操作 4、🟡子集 3、🎭mock示範 1、⛔blocked 8。分級定義：✅本頁 JS 真的算／真的跑；🟡只做其中一部分；🎭假資料演給你看流程；⛔需要原版桌面程式／.NET 執行環境，瀏覽器單檔做不到。</p>
-<table><tr><th>#</th><th>原版功能</th><th>分級</th><th>本頁做到什麼</th></tr><tr><td>1</td><td>ResiliencePipeline / Builder 組策略管線</td><td><span class='badge sub'>🟡 子集</span></td><td>本頁固定組合 Retry+Timeout+Fallback+斷路器，未做任意組裝 API</td></tr><tr><td>2</td><td>Retry 重試（含退避）</td><td><span class='badge real'>✅ 真能操作</span></td><td>JS 真跑重試迴圈+指數退避+jitter</td></tr><tr><td>3</td><td>Circuit Breaker 斷路器</td><td><span class='badge real'>✅ 真能操作</span></td><td>Closed/Open/HalfOpen 狀態機真跑</td></tr><tr><td>4</td><td>Timeout 逾時</td><td><span class='badge real'>✅ 真能操作</span></td><td>Promise.race 真逾時</td></tr><tr><td>5</td><td>Fallback 備援</td><td><span class='badge real'>✅ 真能操作</span></td><td>失敗後真回備援值</td></tr><tr><td>6</td><td>Hedging 對沖（多路取最快）</td><td><span class='badge blocked'>⛔ blocked</span></td><td>本頁未模擬</td></tr><tr><td>7</td><td>Rate Limiter 限流</td><td><span class='badge blocked'>⛔ blocked</span></td><td>本頁未模擬（原版在 Polly.RateLimiting）</td></tr><tr><td>8</td><td>Reactive vs Proactive 策略分類</td><td><span class='badge sub'>🟡 子集</span></td><td>頁面白話說明，未做互動分類</td></tr><tr><td>9</td><td>Dependency Injection 整合（Polly.Extensions）</td><td><span class='badge blocked'>⛔ blocked</span></td><td>需 .NET DI 容器</td></tr><tr><td>10</td><td>Telemetry 遙測（Polly.Extensions）</td><td><span class='badge blocked'>⛔ blocked</span></td><td>需 .NET 診斷管線</td></tr><tr><td>11</td><td>Polly.Testing 測試支援</td><td><span class='badge blocked'>⛔ blocked</span></td><td>需 .NET 測試專案</td></tr><tr><td>12</td><td>Legacy v7 API（Polly 套件）</td><td><span class='badge blocked'>⛔ blocked</span></td><td>本頁只示意 v8</td></tr><tr><td>13</td><td>Chaos engineering 混沌工程（Simmy 等）</td><td><span class='badge sub'>🟡 子集</span></td><td>失敗率滑桿即簡化版故障注入</td></tr><tr><td>14</td><td>Thread-safe 流暢 API</td><td><span class='badge blocked'>⛔ blocked</span></td><td>JS 單執行緒無法示範 .NET 執行緒安全</td></tr><tr><td>15</td><td>NuGet 套件安裝（Polly.Core 等）</td><td><span class='badge blocked'>⛔ blocked</span></td><td>本任務不執行不安裝原版</td></tr><tr><td>16</td><td>Samples 範例專案</td><td><span class='badge mock'>🎭 mock示範</span></td><td>上方 C# 片段為文件示意，未執行</td></tr></table>
-<p class="small">想用真的：去原版 repo 下載／安裝。本頁只幫你先看懂它在幹嘛、核心概念怎麼運作。</p>
-</div><script>
-let cb={state:"Closed",fails:0,openedAt:0};let st={ok:0,fail:0,fb:0,blocked:0};
-const logEl=document.getElementById("log");let lines=[];
-function log(s){lines.push(s);if(lines.length>60)lines=lines.slice(-60);logEl.textContent=lines.join("\n");}
-function draw(){document.getElementById("cbState").textContent=cb.state==="Closed"?"Closed（正常放行）":cb.state==="Open"?"Open（跳閘中，快速失敗）":"HalfOpen（試探一次）";
-document.getElementById("stats").textContent=`成功 ${st.ok} / 失敗 ${st.fail} / 備援 ${st.fb} / 被斷路器擋 ${st.blocked}`;}
-const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-async function fakeService(timeoutMs){
- const failRate=+document.getElementById("fail").value/100;
- const latency=100+Math.random()*900;
- const work=(async()=>{await sleep(latency);if(Math.random()<failRate)throw new Error("HTTP 503（假服務抽風）");return "資料 OK（耗時 "+Math.round(latency)+"ms）";})();
- return Promise.race([work,sleep(timeoutMs).then(()=>{throw new Error("Timeout 逾時 "+timeoutMs+"ms");})]);
+<h2>③ 即時一發：親手按，看熔斷器怎麼斷開又半開</h2>
+<p>批次模擬是快轉版；這裡是慢動作版。熔斷狀態會<b>跨點擊保留</b>：把失敗率調高，連按幾次「送出一個請求」，看燈號從綠（Closed 關閉＝正常放行）變紅（Open 斷開＝直接擋下），等斷開時間過後變黃（Half-Open 半開＝放一個試探請求，成功就恢復、失敗再斷開）。即時演示的等待會壓縮播放，不會真的等滿退避時間。</p>
+<div class="card">
+<p style="font-size:1.15rem"><span class="lamp closed" id="liveLamp"></span><b id="liveState">Closed（正常放行）</b>
+<span class="small" id="liveInfo"></span></p>
+<p><button id="liveBtn" style="font-size:1.1rem;padding:11px 24px">📤 送出一個請求</button>
+<button id="liveReset" class="ghost">重置熔斷狀態</button></p>
+<pre id="liveLog">尚未送出。建議先按上方「🔴 服務完全掛掉」情境，再回來連按幾次。</pre>
+</div>
+
+<h2>④ 程式碼產生器：把目前參數翻成 Polly v8 C#</h2>
+<div class="card">
+<pre id="codeOut"></pre>
+<p><button id="copyCode">複製 C# 程式碼</button><button id="dlCode" class="ghost">下載 .cs</button>
+<span id="copyMsg" class="small"></span></p>
+<p class="small">產生的是 Polly v8 ResiliencePipeline 寫法骨架，參數跟上方表單同步。正式專案請依原版文件確認 ShouldHandle 要攔截哪些例外／HTTP 狀態碼，不要無差別重試所有錯誤。</p>
+</div>
+
+<h2>⑤ 教學章節：四種策略各解決什麼問題</h2>
+<div class="card">
+<h3>第 1 章：Retry（重試）——對付「偶爾失敗」</h3>
+<p>網路抖動、對方短暫過載回 503、資料庫死結被選為犧牲者——這類<b>暫時性故障（transient fault）</b>的特徵是「等一下再試很可能就好了」。Retry 的數學很直觀：單次失敗率 40%，重試 3 次（共 4 次嘗試）全失敗的機率是 0.4⁴ ≈ 2.6%，成功率從 60% 拉到約 97%。但代價有三個：延遲變長（失敗的那幾次時間全花掉）、對方負載變大（你一個請求變四個）、以及<b>重複執行</b>的風險。</p>
+<p>重複執行是最容易出事的：查詢類操作（GET、讀資料）重試安全；寫入類操作（扣款、下單、寄信）若第一次其實成功了、只是回應在路上遺失，重試就會扣兩次款。解法是<b>冪等性（idempotency）</b>：讓操作重做結果一樣，例如帶冪等鍵（idempotency key）讓伺服器去重，或用「設定為 X」取代「增加 X」。沒有冪等保證的寫入，不要無腦重試。</p>
+<p>退避（backoff）是重試之間的等待：固定等待最簡單；指數退避（200、400、800、1600…）給對方越來越多喘息時間，是實務主流。再加<b>隨機抖動（jitter）</b>是為了避免「同步重試風暴」：一千個用戶端同時失敗、同時等 200ms、同時重試，會把剛爬起來的服務再打趴。抖動把重試時刻打散，是分散式系統的基本功——本站把 Jitter 調 0% 跟 50% 各跑一次，比較 P95 與總嘗試的差別，感受一下。</p>
+
+<h3>第 2 章：Circuit Breaker（熔斷器）——對付「對方真的掛了」</h3>
+<p>如果對方已經掛掉，Retry 只是在浪費時間排隊等逾時，還把對方壓得更慘。熔斷器借用電路保險絲的概念，有三個狀態：</p>
+<table><thead><tr><th>狀態</th><th>行為</th><th>轉換條件</th></tr></thead><tbody>
+<tr><td><b>Closed（關閉）</b></td><td>正常放行，默默統計失敗</td><td>失敗達門檻 → 轉 Open</td></tr>
+<tr><td><b>Open（斷開）</b></td><td>立刻拒絕（丟 BrokenCircuitException），不等服務</td><td>斷開時間到 → 轉 Half-Open</td></tr>
+<tr><td><b>Half-Open（半開）</b></td><td>放行少量試探請求</td><td>試探成功 → Closed；失敗 → 再 Open 一段時間</td></tr>
+</tbody></table>
+<p>價值在「快速失敗」：與其讓每個請求等 500ms 逾時，不如 1ms 直接知道不行，立刻走 Fallback 或回錯誤，把執行緒與連線還給其他工作。門檻設計有兩派：經典版數<b>連續失敗次數</b>（簡單，但流量低時反應慢）；Polly v8 用<b>失敗率＋取樣視窗＋最少樣本數</b>（例如 30 秒內至少 10 個請求、失敗率過半才斷），避免一兩個偶發失敗就誤斷。本站兩種都可選，調「服務半掛」情境比較斷開次數差異。</p>
+
+<h3>第 3 章：Timeout（逾時）——對付「對方慢到像掛掉」</h3>
+<p>沒有逾時的呼叫最危險：對方不回應，你的執行緒就一直等，連線池被占滿，整個系統跟著卡死——這叫級聯故障。Timeout 給每次嘗試一個上限，超過就放棄這次嘗試（可配合 Retry 換一次機會）。要注意兩種逾時：<b>樂觀逾時</b>靠取消權杖（CancellationToken）通知對方停止，需要對方配合檢查；<b>悲觀逾時</b>是時間到就不再等結果，但底層工作可能還在跑。Polly v8 的 Timeout 策略以取消權杖為主，所以你的呼叫鏈要把權杖一路傳下去才有效。</p>
+<p>逾時值怎麼定？看延遲分布：把上限設在 P99 附近，正常請求幾乎不受影響，異常慢的被切掉。設太短會誤殺正常慢請求、還觸發重試雪崩；本站「慢服務」情境可以試著把逾時從 500ms 放寬到 2000ms，看成功率與 P95 的交換。</p>
+
+<h3>第 4 章：Fallback（降級備案）——對付「全都失敗之後」</h3>
+<p>Retry 用完、熔斷擋下、逾時發生，最後總要有個交代。Fallback 就是預先準備的備案：回快取的舊資料、回預設值、回「稍後再試」的友善訊息、或切換到備援服務。重點是<b>降級體驗比錯誤畫面好</b>：電商推薦區塊掛了就顯示熱門商品，總比整頁 500 好。但 Fallback 不能掩蓋問題：備案觸發率要監控告警，否則你會在不知不覺中長期供應舊資料。</p>
+
+<h3>第 5 章：管線順序——誰包誰，結果完全不同</h3>
+<p>策略疊加的順序是 Polly 最容易踩的坑。本站可切換兩種並用同種子對照：</p>
+<ul>
+<li><b>Retry 包熔斷器</b>（Retry 在外）：熔斷器看到每一次嘗試。對方掛掉時，第一次嘗試失敗計數、第二次可能就被熔斷擋下，快速放棄，省時間但重試機會被熔斷吃掉。</li>
+<li><b>熔斷器包 Retry</b>（熔斷器在外）：熔斷器只看到重試完的最終結果。單一請求會把重試跑滿才計一次失敗，斷開較慢，但每個請求的成功率最高。</li>
+</ul>
+<p>同理 Timeout 放 Retry 內側是「每次嘗試各自限時」，放外側是「整個請求含重試總共限時」。沒有標準答案，取決於你怕的是「等太久」還是「成功率不夠」——這正是本站讓你用數字比較的原因。其他策略本站只介紹不模擬：<b>Hedging（對沖請求）</b>是慢了就平行再發一個、取先回來的，適合延遲敏感的讀取；<b>Bulkhead（艙壁隔離）</b>限制同時呼叫數，避免一個慢服務吃光資源；<b>Rate Limiter（限流）</b>控制呼叫速率，保護對方也保護自己。</p>
+
+<h3>第 6 章：什麼錯誤不該重試</h3>
+<ul>
+<li>✅ 該重試：逾時、連線被拒、HTTP 408／429／500／502／503／504 這類暫時性狀態。</li>
+<li>⛔ 不該重試：HTTP 400 參數錯誤、401／403 權限問題、404 不存在——重試一百次結果一樣，只浪費資源。</li>
+<li>⚠️ 429 要看 Retry-After 標頭：對方明說等多久，就等多久，不要用自己的退避硬衝。</li>
+<li>⚠️ 寫入操作先確認冪等，否則寧可不重試、把錯誤丟給上層處理。</li>
+</ul>
+<p>Polly 的 ShouldHandle 就是讓你精確宣告「哪些例外／狀態碼算暫時性故障」，這是正式使用時最該花時間想清楚的地方，比參數數字更重要。</p>
+</div>
+
+<h2>⑥ 小測驗：檢查你真的看懂了（即時判分）</h2>
+<div class="card"><div id="quizBox"></div>
+<p><button id="quizBtn">交卷判分</button> <span id="quizScore"></span></p></div>
+
+<h2>⑦ 覆蓋清單：原版功能 vs 本站做到哪</h2>
+<div class="card"><table><thead><tr><th>原版 Polly 功能</th><th>本站狀態</th><th>說明</th></tr></thead><tbody>
+<tr><td>Retry（含退避／Jitter）</td><td><span class="badge real">✅ 真模擬</span></td><td>固定／線性／指數退避＋抖動，批次與即時都跑同一套邏輯</td></tr>
+<tr><td>Circuit Breaker（斷開／半開）</td><td><span class="badge real">✅ 真模擬</span></td><td>連續失敗與失敗率視窗兩種觸發，狀態跨請求保留</td></tr>
+<tr><td>Timeout</td><td><span class="badge real">✅ 真模擬</span></td><td>單次嘗試逾時判定；真實取消權杖傳播無法在瀏覽器呈現</td></tr>
+<tr><td>Fallback</td><td><span class="badge real">✅ 真模擬</span></td><td>失敗／被擋下時回備案並計入使用者成功率</td></tr>
+<tr><td>管線組合與順序</td><td><span class="badge real">✅ 真模擬</span></td><td>Retry／熔斷器兩種包法可切換同種子對照</td></tr>
+<tr><td>Hedging 對沖請求</td><td><span class="badge sub">🟡 只介紹</span></td><td>教學章節說明，未模擬平行請求</td></tr>
+<tr><td>Bulkhead 艙壁／Rate Limiter 限流</td><td><span class="badge sub">🟡 只介紹</span></td><td>教學章節說明，未模擬併發限制</td></tr>
+<tr><td>與 HttpClient／DI 整合、遙測</td><td><span class="badge blocked">⛔ blocked</span></td><td>需 .NET 執行環境；本站提供程式碼骨架產生器替代</td></tr>
+<tr><td>真實呼叫外部服務</td><td><span class="badge mock">🎭 假服務</span></td><td>失敗率與延遲由亂數種子產生，不連任何真服務</td></tr>
+</tbody></table>
+<p class="small">覆蓋定義說明：上表 9 項中 ✅5、🟡2、🎭1、⛔1。本站定位是「策略取捨的互動實驗室」，參數感覺練好後，再回原版文件寫正式管線。</p></div>
+
+<p class="small">本站為學習展示；Polly 名稱與原專案版權歸 App-vNext 團隊。回到總覽：<a href="https://money10042258.github.io/portfolio-overview/">作品集總覽</a></p>
+</div>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+//SIM_START
+function mulberry32(seed){
+  let a=seed>>>0;
+  return function(){
+    a|=0;a=a+0x6D2B79F5|0;
+    let t=Math.imul(a^a>>>15,1|a);
+    t=t+Math.imul(t^t>>>7,61|t)^t;
+    return((t^t>>>14)>>>0)/4294967296;
+  };
 }
-async function callOnce(){
- if(cb.state==="Open"){
-   if(Date.now()-cb.openedAt>4000){cb.state="HalfOpen";log("⏳ 冷卻結束，斷路器 HalfOpen：放一次試探");}
-   else{st.blocked++;log("⛔ 斷路器 Open：直接快速失敗，不打下游 → Fallback "+document.getElementById("fallback").value);st.fb++;draw();return;}
- }
- const retries=+document.getElementById("retries").value,mult=+document.getElementById("backoff").value,to=+document.getElementById("timeout").value;
- for(let attempt=0;attempt<=retries;attempt++){
-  try{const r=await fakeService(to);log("✅ 第 "+(attempt+1)+" 次嘗試成功："+r);st.ok++;cb.fails=0;cb.state="Closed";draw();return;}
-  catch(e){log("❌ 第 "+(attempt+1)+" 次嘗試失敗："+e.message);
-   if(attempt<retries){const wait=Math.round(200*Math.pow(mult,attempt)*(0.8+Math.random()*0.4));log("   ↻ Retry 退避等待 "+wait+"ms（含隨機抖動 jitter）");await sleep(wait);}}
- }
- st.fail++;cb.fails++;
- const thresh=+document.getElementById("cbThresh").value;
- log("🛟 重試用完 → Fallback 備援值："+document.getElementById("fallback").value);st.fb++;
- if(cb.state==="HalfOpen"||cb.fails>=thresh){cb.state="Open";cb.openedAt=Date.now();log("🔌 連續失敗達門檻，斷路器跳閘 Open（冷卻 4 秒）");}
- draw();
+function backoffDelay(p,retryIndex,rng){
+  // retryIndex: 1 = 第一次重試前的等待
+  let base=p.backoffMs;
+  if(p.backoffType==="linear")base=p.backoffMs*retryIndex;
+  else if(p.backoffType==="exponential")base=p.backoffMs*Math.pow(2,retryIndex-1);
+  const jitter=base*(p.jitterPct/100)*rng();
+  return Math.round(base+jitter);
 }
-async function callMany(){for(let i=0;i<10;i++){log("— 第 "+(i+1)+" 次呼叫 —");await callOnce();await sleep(150);}}
-function resetCB(){cb={state:"Closed",fails:0,openedAt:0};log("斷路器已重置 Closed");draw();}
-draw();
+function makeBreaker(p){
+  return {state:"closed",openedAt:-Infinity,consecFails:0,window:[],trips:0,probeInFlight:false};
+}
+function breakerRecord(br,p,success,now,events,reqNo){
+  if(!p.breakerOn)return;
+  if(br.state==="half"){
+    if(success){br.state="closed";br.consecFails=0;br.window=[];br.probeInFlight=false;
+      if(events)events.push({t:now,req:reqNo,kind:"熔斷器恢復",detail:"半開試探成功 → Closed，正常放行"});}
+    else{br.state="open";br.openedAt=now;br.trips++;br.probeInFlight=false;
+      if(events)events.push({t:now,req:reqNo,kind:"熔斷器再斷開",detail:"半開試探失敗 → Open，再等 "+p.breakMs+" ms"});}
+    return;
+  }
+  if(br.state!=="closed")return;
+  let trip=false,why="";
+  if(p.breakerMode==="consecutive"){
+    br.consecFails=success?0:br.consecFails+1;
+    if(br.consecFails>=p.breakerThreshold){trip=true;why="連續失敗 "+br.consecFails+" 次達門檻 "+p.breakerThreshold;}
+  }else{
+    br.window.push(success?0:1);
+    if(br.window.length>p.samplingWindow)br.window.shift();
+    if(br.window.length>=p.minThroughput){
+      const fails=br.window.reduce((a,b)=>a+b,0);
+      const ratio=fails/br.window.length*100;
+      if(ratio>=p.failureRatio){trip=true;why="視窗 "+br.window.length+" 次中失敗 "+fails+" 次（"+ratio.toFixed(0)+"%）達門檻 "+p.failureRatio+"%";}
+    }
+  }
+  if(trip){
+    br.state="open";br.openedAt=now;br.trips++;
+    if(events)events.push({t:now,req:reqNo,kind:"熔斷器斷開",detail:why+" → Open，"+p.breakMs+" ms 內直接擋下"});
+  }
+}
+function breakerGate(br,p,now){
+  // 回傳 "allow" | "reject" | "probe"
+  if(!p.breakerOn)return "allow";
+  if(br.state==="open"){
+    if(now>=br.openedAt+p.breakMs){br.state="half";br.probeInFlight=true;return "probe";}
+    return "reject";
+  }
+  if(br.state==="half")return br.probeInFlight?"reject":"probe";
+  return "allow";
+}
+function simulate(p,seed){
+  const rng=mulberry32(seed);
+  const br=makeBreaker(p);
+  const events=[],rows=[];
+  let attempts=0,timeouts=0,retriesUsed=0,rejectedRaw=0,failedRaw=0;
+  let prevEnd=0;
+  const maxAttempts=p.retryOn?p.retries+1:1;
+  for(let i=0;i<p.requests;i++){
+    let now=prevEnd+(i===0?0:p.arrivalMs);
+    const arrival=now;
+    const start=now;
+    let outcome=null,detail="",reqAttempts=0,wasProbe=false;
+    const gateOuter=p.pipelineOrder==="breakerOutside"?breakerGate(br,p,now):"allow";
+    if(gateOuter==="reject"){
+      outcome="rejected";detail="熔斷器 Open，直接擋下";
+      now+=1;
+      if(events.length<400)events.push({t:start,req:i+1,kind:"被熔斷擋下",detail:detail});
+    }else{
+      wasProbe=(gateOuter==="probe");
+      let lastFail="";
+      for(let a=0;a<maxAttempts;a++){
+        if(p.pipelineOrder==="retryOutside"){
+          const gate=breakerGate(br,p,now);
+          if(gate==="reject"){
+            lastFail="熔斷器 Open，嘗試被擋下";
+            if(events.length<400)events.push({t:now,req:i+1,kind:"被熔斷擋下",detail:"第 "+(a+1)+" 次嘗試前熔斷器已斷開，停止重試"});
+            now+=1;
+            outcome="rejected";
+            break;
+          }
+          if(gate==="probe")wasProbe=true;
+        }
+        if(a>0){
+          const wait=backoffDelay(p,a,rng);
+          if(events.length<400)events.push({t:now,req:i+1,kind:"退避等待",detail:"第 "+a+" 次重試前等 "+wait+" ms（"+p.backoffType+"）"});
+          now+=wait;retriesUsed++;
+        }
+        attempts++;reqAttempts++;
+        const lat=Math.max(1,Math.round(p.latencyMs*(1+(rng()*2-1)*(p.latencyJitter/100))));
+        const willFail=rng()*100<p.failRate;
+        let ok=false,timedOut=false,dur=lat;
+        if(p.timeoutOn&&lat>p.timeoutMs){timedOut=true;dur=p.timeoutMs;timeouts++;}
+        else ok=!willFail;
+        now+=dur;
+        if(events.length<400)events.push({t:now-dur,req:i+1,
+          kind:timedOut?"逾時":(ok?"嘗試成功":"嘗試失敗"),
+          detail:"第 "+(a+1)+" 次嘗試，服務回應需 "+lat+" ms"+(timedOut?"，超過逾時上限 "+p.timeoutMs+" ms 被切斷":"，耗時 "+dur+" ms")});
+        if(p.pipelineOrder==="retryOutside")breakerRecord(br,p,ok,now,events,i+1);
+        if(ok){outcome="success";detail="第 "+(a+1)+" 次嘗試成功";break;}
+        lastFail=timedOut?"逾時":"服務回錯誤";
+      }
+      if(!outcome){outcome="failed";detail="嘗試 "+reqAttempts+" 次全失敗（最後："+lastFail+"）";}
+      if(p.pipelineOrder==="breakerOutside"&&outcome!=="rejected")
+        breakerRecord(br,p,outcome==="success",now,events,i+1);
+      if(wasProbe&&p.pipelineOrder==="retryOutside"){
+        // 半開試探的最終結果已在每次嘗試記錄；若被擋下導致 probe 未完成，釋放探針
+        if(br.state==="half")br.probeInFlight=false;
+      }
+    }
+    if(outcome==="rejected")rejectedRaw++;
+    if(outcome==="failed")failedRaw++;
+    if((outcome==="failed"||outcome==="rejected")&&p.fallbackOn){
+      now+=p.fallbackMs;
+      if(events.length<400)events.push({t:now-p.fallbackMs,req:i+1,kind:"Fallback 備案",detail:"回備案值，耗時 "+p.fallbackMs+" ms"});
+      rows.push({req:i+1,arrival,start,end:now,latency:now-start,outcome:"fallback",attempts:reqAttempts,detail});
+    }else{
+      rows.push({req:i+1,arrival,start,end:now,latency:now-start,outcome,attempts:reqAttempts,detail});
+    }
+    prevEnd=now;
+  }
+  const n=rows.length;
+  const count=k=>rows.filter(r=>r.outcome===k).length;
+  const lats=rows.map(r=>r.latency).sort((a,b)=>a-b);
+  const pct=q=>n?lats[Math.min(n-1,Math.floor(q*n))]:0;
+  return {
+    rows,events,attempts,timeouts,retriesUsed,rejectedRaw,failedRaw,trips:br.trips,finalState:br.state,
+    success:count("success"),fallback:count("fallback"),failed:count("failed"),rejected:count("rejected"),
+    successRate:n?count("success")/n*100:0,
+    userOkRate:n?(count("success")+count("fallback"))/n*100:0,
+    avg:n?rows.reduce((a,r)=>a+r.latency,0)/n:0,
+    p50:pct(0.5),p95:pct(0.95),p99:pct(0.99),
+    maxLat:n?lats[n-1]:0,totalTime:prevEnd
+  };
+}
+//SIM_END
+function getParams(){
+  const num=(id,a,b)=>clamp(parseFloat($(id).value)||0,a,b);
+  return {
+    failRate:num("failRate",0,100),latencyMs:num("latencyMs",1,10000),
+    latencyJitter:num("latencyJitter",0,95),arrivalMs:num("arrivalMs",0,10000),
+    retryOn:$("retryOn").checked,retries:Math.round(num("retries",0,10)),
+    backoffMs:num("backoffMs",0,10000),backoffType:$("backoffType").value,
+    jitterPct:num("jitterPct",0,100),
+    timeoutOn:$("timeoutOn").checked,timeoutMs:num("timeoutMs",10,30000),
+    fallbackOn:$("fallbackOn").checked,fallbackMs:num("fallbackMs",0,5000),
+    breakerOn:$("breakerOn").checked,breakerMode:$("breakerMode").value,
+    breakerThreshold:Math.round(num("breakerThreshold",1,100)),
+    failureRatio:num("failureRatio",1,100),
+    samplingWindow:Math.round(num("samplingWindow",2,200)),
+    minThroughput:Math.round(num("minThroughput",1,200)),
+    breakMs:num("breakMs",100,120000),pipelineOrder:$("pipelineOrder").value,
+    requests:Math.round(num("requests",1,5000))
+  };
+}
+const PRESETS={
+  stable:{failRate:2,latencyMs:120,latencyJitter:40,retryOn:1,retries:2,backoffMs:100,timeoutOn:1,timeoutMs:500,fallbackOn:1,breakerOn:1,breakerThreshold:5},
+  flaky:{failRate:40,latencyMs:200,latencyJitter:50,retryOn:1,retries:3,backoffMs:200,timeoutOn:1,timeoutMs:500,fallbackOn:1,breakerOn:1,breakerThreshold:8},
+  halfdown:{failRate:75,latencyMs:300,latencyJitter:60,retryOn:1,retries:3,backoffMs:200,timeoutOn:1,timeoutMs:600,fallbackOn:1,breakerOn:1,breakerThreshold:5},
+  down:{failRate:100,latencyMs:300,latencyJitter:30,retryOn:1,retries:3,backoffMs:200,timeoutOn:1,timeoutMs:500,fallbackOn:1,breakerOn:1,breakerThreshold:5},
+  slow:{failRate:10,latencyMs:900,latencyJitter:70,retryOn:1,retries:2,backoffMs:200,timeoutOn:1,timeoutMs:500,fallbackOn:1,breakerOn:1,breakerThreshold:8},
+  none:{failRate:40,latencyMs:200,latencyJitter:50,retryOn:0,retries:0,timeoutOn:0,fallbackOn:0,breakerOn:0}
+};
+function applyPreset(name){
+  const pr=PRESETS[name];if(!pr)return;
+  for(const k in pr){
+    const el=$(k);if(!el)continue;
+    if(el.type==="checkbox")el.checked=!!pr[k];else el.value=pr[k];
+  }
+  runSim();
+}
+let lastResult=null,lastParams=null;
+function fmt(x,d){return Number(x).toFixed(d===undefined?0:d);}
+function runSim(){
+  const p=getParams(),seed=Math.round(clamp(parseFloat($("seed").value)||42,1,999999));
+  const r=simulate(p,seed);
+  lastResult=r;lastParams=p;
+  $("kSuccess").textContent=fmt(r.successRate,1)+"%";
+  $("kUserOk").textContent=fmt(r.userOkRate,1)+"%";
+  $("kAttempts").textContent=r.attempts;
+  $("kTrips").textContent=r.trips;
+  $("kAvg").textContent=fmt(r.avg);
+  $("kP95").textContent=fmt(r.p95);
+  $("runMsg").textContent="已用種子 "+seed+" 模擬 "+p.requests+" 個請求（假服務失敗率 "+p.failRate+"%）。同參數同種子重跑結果相同，改種子可看隨機波動。";
+  $("resultTable").innerHTML="<table><thead><tr><th>指標</th><th>數值</th><th>白話解讀</th></tr></thead><tbody>"+
+    [["成功（拿到真回應）",r.success,"重試與策略真正救回來的部分"],
+     ["Fallback 備案",r.fallback,"使用者拿到備案值，不是真資料"],
+     ["失敗（無備案）",r.failed,"使用者看到錯誤"],
+     ["被熔斷擋下（原始計數，含後來走 Fallback 的）",r.rejectedRaw,"快速失敗，沒浪費時間等服務"],
+     ["總嘗試／重試次數",r.attempts+"／"+r.retriesUsed,"對方實際承受的呼叫量"],
+     ["逾時次數",r.timeouts,"被 Timeout 切斷的嘗試"],
+     ["平均／P50／P95／P99／最大延遲 ms",[r.avg,r.p50,r.p95,r.p99,r.maxLat].map(x=>fmt(x)).join("／"),"尾端延遲（P95/P99）決定使用者最差體驗"],
+     ["模擬總時長 ms",fmt(r.totalTime),"含退避等待的完整時間軸"],
+     ["結束時熔斷狀態",r.finalState,"closed=正常、open=斷開中、half=半開試探"]]
+    .map(x=>"<tr><td>"+esc(x[0])+"</td><td><b>"+esc(x[1])+"</b></td><td>"+esc(x[2])+"</td></tr>").join("")+"</tbody></table>";
+  $("eventBody").innerHTML=r.events.slice(0,120).map(e=>
+    "<tr><td>"+fmt(e.t)+" ms</td><td>#"+e.req+"</td><td>"+esc(e.kind)+"</td><td>"+esc(e.detail)+"</td></tr>").join("");
+  drawCharts(r);
+  renderCode(p);
+}
+$("runBtn").onclick=runSim;
+document.querySelectorAll(".preset").forEach(b=>b.onclick=()=>applyPreset(b.dataset.p));
+$("compareBtn").onclick=()=>{
+  const p=getParams(),seed=Math.round(clamp(parseFloat($("seed").value)||42,1,999999));
+  const cur=simulate(p,seed);
+  const bare=Object.assign({},p,{retryOn:false,retries:0,timeoutOn:false,fallbackOn:false,breakerOn:false});
+  const base=simulate(bare,seed);
+  const row=(label,a,b,unit)=>"<tr><td>"+label+"</td><td>"+a+unit+"</td><td><b>"+b+unit+"</b></td></tr>";
+  $("compareTable").innerHTML="<h3>同種子對照：無保護 vs 目前策略</h3>"+
+    "<table><thead><tr><th>指標</th><th>無保護</th><th>目前策略</th></tr></thead><tbody>"+
+    row("原始成功率",fmt(base.successRate,1),fmt(cur.successRate,1),"%")+
+    row("使用者最終成功率",fmt(base.userOkRate,1),fmt(cur.userOkRate,1),"%")+
+    row("總嘗試次數",base.attempts,cur.attempts,"")+
+    row("平均延遲",fmt(base.avg),fmt(cur.avg)," ms")+
+    row("P95 延遲",fmt(base.p95),fmt(cur.p95)," ms")+
+    "</tbody></table><p class='small'>讀法：成功率上升通常伴隨嘗試次數與尾端延遲上升，這就是韌性策略的交換條件，沒有免費的。</p>";
+  runSim();
+};
+$("dlCsv").onclick=()=>{
+  if(!lastResult)return;
+  const csv="req,arrival,start,end,latency,outcome,attempts,detail\n"+
+    lastResult.rows.map(r=>[r.req,r.arrival,fmt(r.start),fmt(r.end),fmt(r.latency),r.outcome,r.attempts,
+      '"'+String(r.detail).replace(/"/g,'""')+'"'].join(",")).join("\n");
+  download("polly-simulation.csv",csv);
+};
+function download(name,text){
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([text],{type:"text/plain;charset=utf-8"}));
+  a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+}
+
+function setupCanvas(cv){
+  const dpr=window.devicePixelRatio||1;
+  const w=cv.clientWidth||520,h=260;
+  cv.width=w*dpr;cv.height=h*dpr;
+  const ctx=cv.getContext("2d");ctx.scale(dpr,dpr);
+  ctx.fillStyle="#020617";ctx.fillRect(0,0,w,h);
+  ctx.font="13px system-ui,'Noto Sans TC',sans-serif";
+  return {ctx,w,h};
+}
+function drawCharts(r){
+  // 結果分布長條圖
+  (function(){
+    const {ctx,w,h}=setupCanvas($("chartOutcome"));
+    const data=[["成功",r.success,"#10b981"],["Fallback",r.fallback,"#f59e0b"],["失敗",r.failed,"#ef4444"],["被擋下",r.rejected,"#94a3b8"]];
+    const max=Math.max(1,...data.map(d=>d[1]));
+    const bw=(w-80)/data.length;
+    data.forEach((d,i)=>{
+      const bh=(h-70)*d[1]/max,x=50+i*bw+8,y=h-40-bh;
+      ctx.fillStyle=d[2];ctx.fillRect(x,y,bw-16,bh);
+      ctx.fillStyle="#e2e8f0";ctx.textAlign="center";
+      ctx.fillText(String(d[1]),x+(bw-16)/2,y-6);
+      ctx.fillText(d[0],x+(bw-16)/2,h-18);
+    });
+  })();
+  // 延遲直方圖
+  (function(){
+    const {ctx,w,h}=setupCanvas($("chartLatency"));
+    const lats=r.rows.map(x=>x.latency);
+    const max=Math.max(1,...lats),buckets=12,counts=new Array(buckets).fill(0);
+    lats.forEach(v=>{counts[Math.min(buckets-1,Math.floor(v/max*buckets))]++;});
+    const cmax=Math.max(1,...counts),bw=(w-70)/buckets;
+    counts.forEach((c,i)=>{
+      const bh=(h-70)*c/cmax,x=45+i*bw+2,y=h-40-bh;
+      ctx.fillStyle="#38bdf8";ctx.fillRect(x,y,bw-4,bh);
+      if(c>0){ctx.fillStyle="#e2e8f0";ctx.textAlign="center";ctx.fillText(String(c),x+(bw-4)/2,y-5);}
+    });
+    ctx.fillStyle="#94a3b8";ctx.textAlign="left";ctx.fillText("0 ms",45,h-18);
+    ctx.textAlign="right";ctx.fillText(fmt(max)+" ms",w-15,h-18);
+  })();
+  // 每請求延遲散點
+  (function(){
+    const {ctx,w,h}=setupCanvas($("chartTimeline"));
+    const rows=r.rows,max=Math.max(1,...rows.map(x=>x.latency));
+    const colors={success:"#10b981",fallback:"#f59e0b",failed:"#ef4444",rejected:"#94a3b8"};
+    ctx.strokeStyle="#334155";ctx.beginPath();ctx.moveTo(45,h-35);ctx.lineTo(w-15,h-35);ctx.stroke();
+    rows.forEach((row,i)=>{
+      const x=45+(w-70)*(rows.length<=1?0:i/(rows.length-1));
+      const y=h-35-(h-70)*row.latency/max;
+      ctx.fillStyle=colors[row.outcome]||"#fff";
+      ctx.beginPath();ctx.arc(x,y,3,0,Math.PI*2);ctx.fill();
+    });
+    ctx.fillStyle="#94a3b8";ctx.textAlign="left";
+    ctx.fillText("請求 #1",45,h-14);
+    ctx.textAlign="right";ctx.fillText("請求 #"+rows.length+"（最高 "+fmt(max)+" ms）",w-15,h-14);
+  })();
+}
+window.addEventListener("resize",()=>{if(lastResult)drawCharts(lastResult);});
+// ---- 即時一發（狀態跨點擊保留）----
+let liveBr=null,liveBusy=false,liveCount=0;
+function liveReset(){
+  const p=getParams();
+  liveBr=makeBreaker(p);liveCount=0;
+  $("liveLog").textContent="熔斷狀態已重置。連續失敗門檻 "+p.breakerThreshold+" 次、斷開 "+p.breakMs+" ms（即時演示用真實時間判斷半開）。";
+  liveRender();
+}
+function liveRender(){
+  const names={closed:"Closed（正常放行）",open:"Open（斷開，直接擋下）",half:"Half-Open（半開，試探中）"};
+  $("liveLamp").className="lamp "+(liveBr.state==="closed"?"closed":liveBr.state==="open"?"open":"half");
+  $("liveState").textContent=names[liveBr.state];
+  $("liveInfo").textContent="｜已送出 "+liveCount+" 個請求｜連續失敗計數 "+liveBr.consecFails+"｜斷開次數 "+liveBr.trips;
+}
+function liveLog(line){
+  const el=$("liveLog");
+  el.textContent=(el.textContent==="尚未送出。建議先按上方「🔴 服務完全掛掉」情境，再回來連按幾次。"?"":el.textContent+"\n")+line;
+  el.scrollTop=el.scrollHeight;
+}
+const sleep=ms=>new Promise(res=>setTimeout(res,ms));
+$("liveReset").onclick=liveReset;
+$("liveBtn").onclick=async()=>{
+  if(liveBusy)return;
+  const p=getParams();
+  if(!liveBr)liveBr=makeBreaker(p);
+  liveBusy=true;$("liveBtn").disabled=true;
+  liveCount++;
+  const rng=Math.random;
+  const now=Date.now();
+  const gate=p.pipelineOrder==="breakerOutside"?breakerGate(liveBr,p,now):"allow";
+  liveLog("— 請求 #"+liveCount+" 送出（假服務失敗率 "+p.failRate+"%）");
+  if(gate==="reject"){
+    const remain=Math.max(0,Math.ceil((liveBr.openedAt+p.breakMs-now)/1000));
+    liveLog("⛔ 被熔斷器擋下，立刻失敗（約再 "+remain+" 秒後半開試探）"+(p.fallbackOn?"，改回 Fallback 備案值":""));
+    liveRender();liveBusy=false;$("liveBtn").disabled=false;return;
+  }
+  if(gate==="probe")liveLog("🟡 半開試探：放行這一個請求，成功就恢復、失敗再斷開");
+  const maxAttempts=p.retryOn?p.retries+1:1;
+  let outcome=null;
+  for(let a=0;a<maxAttempts;a++){
+    if(p.pipelineOrder==="retryOutside"){
+      const g=breakerGate(liveBr,p,Date.now());
+      if(g==="reject"){liveLog("⛔ 第 "+(a+1)+" 次嘗試前熔斷器已斷開，停止重試"+(p.fallbackOn?"，改回 Fallback 備案值":""));outcome="rejected";break;}
+      if(g==="probe")liveLog("🟡 半開試探放行");
+    }
+    if(a>0){
+      const wait=backoffDelay(p,a,rng);
+      liveLog("⏳ 退避等待 "+wait+" ms 後重試（演示壓縮播放）");
+      await sleep(Math.min(900,Math.max(150,wait/3)));
+    }
+    const lat=Math.max(1,Math.round(p.latencyMs*(1+(rng()*2-1)*(p.latencyJitter/100))));
+    const willFail=rng()*100<p.failRate;
+    const timedOut=p.timeoutOn&&lat>p.timeoutMs;
+    await sleep(Math.min(900,Math.max(150,(timedOut?p.timeoutMs:lat)/3)));
+    const ok=!timedOut&&!willFail;
+    liveLog((ok?"✅":"❌")+" 第 "+(a+1)+" 次嘗試："+(timedOut?"逾時（服務需 "+lat+" ms，上限 "+p.timeoutMs+" ms）":ok?"成功（耗時 "+lat+" ms）":"服務回錯誤（耗時 "+lat+" ms）"));
+    if(p.pipelineOrder==="retryOutside"){
+      const ev=[];breakerRecord(liveBr,p,ok,Date.now(),ev,liveCount);
+      ev.forEach(e=>liveLog("🔌 "+e.kind+"："+e.detail));
+      liveRender();
+    }
+    if(ok){outcome="success";break;}
+  }
+  if(!outcome)outcome="failed";
+  if(p.pipelineOrder==="breakerOutside"&&outcome!=="rejected"){
+    const ev=[];breakerRecord(liveBr,p,outcome==="success",Date.now(),ev,liveCount);
+    ev.forEach(e=>liveLog("🔌 "+e.kind+"："+e.detail));
+  }
+  if(outcome==="success")liveLog("🎉 請求 #"+liveCount+" 成功");
+  else if(p.fallbackOn)liveLog("🛟 請求 #"+liveCount+" 最終失敗，改回 Fallback 備案值（使用者看到降級內容）");
+  else liveLog("💥 請求 #"+liveCount+" 最終失敗，使用者看到錯誤");
+  liveRender();
+  liveBusy=false;$("liveBtn").disabled=false;
+};
+
+// ---- C# 程式碼產生器 ----
+function renderCode(p){
+  const backoff={constant:"DelayBackoffType.Constant",linear:"DelayBackoffType.Linear",exponential:"DelayBackoffType.Exponential"}[p.backoffType];
+  const retryBlock=p.retryOn?`    .AddRetry(new RetryStrategyOptions
+    {
+        MaxRetryAttempts = ${p.retries},
+        Delay = TimeSpan.FromMilliseconds(${p.backoffMs}),
+        BackoffType = ${backoff},
+        UseJitter = ${p.jitterPct>0?"true":"false"},
+        // ShouldHandle：只重試暫時性故障，依你的服務調整
+        ShouldHandle = new PredicateBuilder()
+            .Handle<HttpRequestException>()
+            .HandleResult<HttpResponseMessage>(r => (int)r.StatusCode >= 500)
+    })`:"";
+  const breakerBlock=p.breakerOn?`    .AddCircuitBreaker(new CircuitBreakerStrategyOptions
+    {
+        // Polly v8 以失敗率視窗觸發${p.breakerMode==="consecutive"?"（本站模擬的連續失敗模式，正式版換算為失敗率）":""}
+        FailureRatio = ${(p.failureRatio/100).toFixed(2)},
+        SamplingDuration = TimeSpan.FromSeconds(30),
+        MinimumThroughput = ${p.minThroughput},
+        BreakDuration = TimeSpan.FromMilliseconds(${p.breakMs}),
+        ShouldHandle = new PredicateBuilder()
+            .Handle<HttpRequestException>()
+            .HandleResult<HttpResponseMessage>(r => (int)r.StatusCode >= 500)
+    })`:"";
+  const timeoutBlock=p.timeoutOn?`    .AddTimeout(TimeSpan.FromMilliseconds(${p.timeoutMs}))`:"";
+  const fallbackBlock=p.fallbackOn?`    .AddFallback(new FallbackStrategyOptions<HttpResponseMessage>
+    {
+        FallbackAction = _ => Outcome.FromResultAsValueTask(
+            new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+            {
+                Content = new StringContent("{\\"degraded\\":true}")
+            })
+    })`:"";
+  const order=p.pipelineOrder==="retryOutside"
+    ?[fallbackBlock,retryBlock,breakerBlock,timeoutBlock]
+    :[fallbackBlock,breakerBlock,retryBlock,timeoutBlock];
+  const body=order.filter(Boolean).join("\n");
+  $("codeOut").textContent=
+`using Polly;
+using Polly.CircuitBreaker;
+using Polly.Fallback;
+using Polly.Retry;
+using Polly.Timeout;
+
+// 由本站參數產生：假服務失敗率 ${p.failRate}%、管線順序 ${p.pipelineOrder==="retryOutside"?"Retry 包熔斷器":"熔斷器包 Retry"}
+// 先加入的策略在外層。正式使用前請依原版文件確認 ShouldHandle 與回傳型別。
+var pipeline = new ResiliencePipelineBuilder<HttpResponseMessage>()
+${body}
+    .Build();
+
+// 使用方式：把呼叫包進管線，取消權杖要一路傳下去 Timeout 才有效
+HttpResponseMessage response = await pipeline.ExecuteAsync(
+    async token => await httpClient.GetAsync("https://example.com/api", token),
+    cancellationToken);`;
+}
+["failRate","latencyMs","latencyJitter","arrivalMs","retryOn","retries","backoffMs","backoffType","jitterPct",
+ "timeoutOn","timeoutMs","fallbackOn","fallbackMs","breakerOn","breakerMode","breakerThreshold",
+ "failureRatio","samplingWindow","minThroughput","breakMs","pipelineOrder","requests","seed"]
+ .forEach(id=>{$(id).addEventListener("change",()=>renderCode(getParams()));});
+$("copyCode").onclick=async()=>{
+  try{await navigator.clipboard.writeText($("codeOut").textContent);$("copyMsg").textContent="✅ 已複製到剪貼簿。";}
+  catch(e){$("copyMsg").textContent="瀏覽器不允許自動複製，請手動選取。";}
+};
+$("dlCode").onclick=()=>download("PollyPipeline.cs",$("codeOut").textContent+"\n");
+
+// ---- 測驗 ----
+const QUIZ=[
+{q:"單次失敗率 40%，Retry 3 次（共 4 次嘗試），理論成功率約？",opts:["60%","80%","約 97%","100%"],a:2,why:"全失敗機率 0.4⁴≈2.6%，成功率約 97.4%。"},
+{q:"退避加 Jitter（隨機抖動）主要是防什麼？",opts:["讓程式碼比較好看","一堆用戶端同時重試把服務再打趴","減少記憶體用量","讓逾時更準"],a:1,why:"打散重試時刻，避免同步重試風暴。"},
+{q:"熔斷器 Open 狀態時，請求會怎樣？",opts:["排隊等服務恢復","立刻被擋下快速失敗","自動重試到成功","降速執行"],a:1,why:"快速失敗，把資源還給其他工作，之後半開試探。"},
+{q:"哪種操作重試前必須先確認冪等性？",opts:["查詢訂單","讀取天氣","扣款／下單等寫入","下載圖片"],a:2,why:"第一次可能已成功只是回應遺失，重試會重複扣款。"},
+{q:"HTTP 400 參數錯誤該重試嗎？",opts:["該，多試幾次","不該，參數不改結果永遠一樣","該，但要加退避","看心情"],a:1,why:"只重試暫時性故障；400/401/404 重試無意義。"},
+{q:"Retry 包熔斷器 vs 熔斷器包 Retry，差別是？",opts:["沒差別","熔斷器看到的是每次嘗試還是最終結果","前者比較快","後者不能用 Fallback"],a:1,why:"管線順序決定熔斷器計數的粒度，影響斷開速度與成功率。"},
+];
+$("quizBox").innerHTML=QUIZ.map((it,qi)=>
+  "<p><b>第 "+(qi+1)+" 題："+esc(it.q)+"</b></p>"+
+  it.opts.map((o,oi)=>'<label style="display:block;font-weight:400"><input type="radio" name="quiz'+qi+'" value="'+oi+'" style="width:auto"> '+esc(o)+"</label>").join("")+
+  '<p class="small" id="quizWhy'+qi+'"></p>').join("");
+$("quizBtn").onclick=()=>{
+  let score=0;
+  QUIZ.forEach((it,qi)=>{
+    const sel=document.querySelector('input[name="quiz'+qi+'"]:checked');
+    const ok=sel&&+sel.value===it.a;
+    if(ok)score++;
+    $("quizWhy"+qi).innerHTML=(ok?'<span class="ok">✅ 答對。</span> ':'<span class="bad">❌ 答錯，正確答案是「'+esc(it.opts[it.a])+'」。</span> ')+esc(it.why);
+  });
+  $("quizScore").innerHTML="<b>得分 "+score+"／"+QUIZ.length+"</b>"+(score===QUIZ.length?"，全對，你已經掌握韌性策略的取捨了。":"，看每題說明，再回上方調參數驗證一次。");
+};
+
+liveReset();
+runSim();
 </script></body></html>
