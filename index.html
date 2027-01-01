@@ -1,0 +1,83 @@
+<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Polly 韌性函式庫 展示站（非原版）</title><style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,'Noto Sans TC',sans-serif;background:#0f172a;color:#e2e8f0;line-height:1.6}
+.wrap{max-width:1080px;margin:0 auto;padding:20px}
+.banner{background:#78350f;border:2px solid #f59e0b;color:#fef3c7;padding:14px 18px;border-radius:12px;font-weight:700}
+h1{font-size:2rem;margin:.6em 0 .2em}h2{margin-top:1.6em;border-bottom:2px solid #334155;padding-bottom:6px}
+a{color:#7dd3fc}.card{background:#1e293b;border:1px solid #334155;border-radius:12px;padding:16px;margin:14px 0}
+button{background:#2563eb;color:#fff;border:0;padding:8px 16px;border-radius:8px;cursor:pointer;font-size:1rem;margin:4px}
+button:hover{background:#1d4ed8}button.ghost{background:#334155}button.on{background:#059669}
+input,textarea,select{background:#0f172a;color:#e2e8f0;border:1px solid #475569;border-radius:8px;padding:8px;width:100%;margin:4px 0;font-size:1rem}
+textarea{min-height:90px;font-family:ui-monospace,monospace}pre{background:#020617;padding:14px;border-radius:10px;overflow:auto;white-space:pre-wrap;word-break:break-all}
+table{width:100%;border-collapse:collapse}td,th{border:1px solid #334155;padding:7px 10px;text-align:left;vertical-align:top}
+.badge{display:inline-block;padding:1px 9px;border-radius:99px;font-size:.85em;font-weight:700;white-space:nowrap}
+.real{background:#065f46;color:#a7f3d0}.sub{background:#713f12;color:#fde68a}.mock{background:#581c87;color:#e9d5ff}.blocked{background:#7f1d1d;color:#fecaca}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+label{font-weight:700}.small{color:#94a3b8;font-size:.92em}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.row>*{flex:1}
+</style></head><body><div class="wrap">
+<div class="banner">⚠️ 誠實標示：本站是依原版公開文件／README 規格重現的教學展示頁，<u>不是原版軟體</u>，沒有執行或安裝原版。標 🎭mock 的是假資料示範、⛔blocked 是瀏覽器單檔做不到的原版功能，請勿當成原版在跑。</div>
+<h1>Polly 韌性函式庫</h1>
+<p>.NET 韌性與暫時性故障處理函式庫：Retry、斷路器、Timeout、Fallback 等策略組進一條 pipeline。下面模擬器狀態機是真的。</p>
+<p class="small">原版 repo：<a href="https://github.com/App-vNext/Polly" target="_blank" rel="noopener">https://github.com/App-vNext/Polly</a>　｜　星數約 約 1.4 萬（14,262）（2026-12-30 ledger 查證）　｜　覆蓋清單 共 16 項：✅真能操作 4、🟡子集 3、🎭mock示範 1、⛔blocked 8</p>
+
+<h2>🛡️ 韌性策略模擬器（邏輯是真的，外部服務是假的）</h2>
+<div class="card">
+<div class="grid">
+<div><label>服務失敗率 %（假服務）</label><input id="fail" type="number" value="60" min="0" max="100"></div>
+<div><label>Retry 最多重試次數</label><input id="retries" type="number" value="3" min="0" max="10"></div>
+<div><label>退避倍數（每次等更久）</label><input id="backoff" type="number" value="2" min="1" max="5" step="0.5"></div>
+<div><label>斷路器：連續失敗幾次就跳閘</label><input id="cbThresh" type="number" value="3" min="1" max="10"></div>
+<div><label>Timeout 單次逾時 ms</label><input id="timeout" type="number" value="800" min="100" step="100"></div>
+<div><label>Fallback 備援值</label><input id="fallback" value="（快取的舊資料）"></div>
+</div>
+<button onclick="callOnce()">▶ 呼叫一次（Retry+Timeout+Fallback）</button>
+<button onclick="callMany()">▶ 連呼叫 10 次（看斷路器跳閘）</button>
+<button class="ghost" onclick="resetCB()">重置斷路器</button>
+<p>斷路器狀態：<b id="cbState">Closed（正常放行）</b>　｜　統計：<span id="stats">成功 0 / 失敗 0 / 備援 0 / 被斷路器擋 0</span></p>
+<pre id="log">按上面按鈕開始。把失敗率拉到 100 再連呼叫，看斷路器怎麼跳閘保護下游。</pre></div>
+<div class="card"><h3>白話講</h3><p>網路服務偶爾會抽風：逾時、500、連不上。Polly 是 .NET 的「韌性函式庫」，讓你用流暢寫法把保護策略組進一條 pipeline：<b>Retry</b> 失敗自動重試（等越來越久＋隨機抖動）、<b>Circuit Breaker</b> 連續失敗就先跳閘別再打爆對方、<b>Timeout</b> 太久就放棄、<b>Fallback</b> 不行就給備援值、<b>Hedging</b> 同時發多路取最快、<b>Rate Limiter</b> 限流。上面模擬器把 Retry／斷路器／Timeout／Fallback 的狀態機用 JS 真跑一遍；假的只有「外部服務」本身。</p>
+<pre>// 原版 v8 寫法（示意，未執行）
+ResiliencePipeline pipeline = new ResiliencePipelineBuilder()
+    .AddRetry(new RetryStrategyOptions())
+    .AddTimeout(TimeSpan.FromSeconds(10))
+    .Build();
+await pipeline.ExecuteAsync(async token =&gt; { /* 你的呼叫 */ });</pre></div>
+
+<h2>覆蓋清單（照原版 README 規格逐項盤點）</h2>
+<p class="small">共 16 項：✅真能操作 4、🟡子集 3、🎭mock示範 1、⛔blocked 8。分級定義：✅本頁 JS 真的算／真的跑；🟡只做其中一部分；🎭假資料演給你看流程；⛔需要原版桌面程式／.NET 執行環境，瀏覽器單檔做不到。</p>
+<table><tr><th>#</th><th>原版功能</th><th>分級</th><th>本頁做到什麼</th></tr><tr><td>1</td><td>ResiliencePipeline / Builder 組策略管線</td><td><span class='badge sub'>🟡 子集</span></td><td>本頁固定組合 Retry+Timeout+Fallback+斷路器，未做任意組裝 API</td></tr><tr><td>2</td><td>Retry 重試（含退避）</td><td><span class='badge real'>✅ 真能操作</span></td><td>JS 真跑重試迴圈+指數退避+jitter</td></tr><tr><td>3</td><td>Circuit Breaker 斷路器</td><td><span class='badge real'>✅ 真能操作</span></td><td>Closed/Open/HalfOpen 狀態機真跑</td></tr><tr><td>4</td><td>Timeout 逾時</td><td><span class='badge real'>✅ 真能操作</span></td><td>Promise.race 真逾時</td></tr><tr><td>5</td><td>Fallback 備援</td><td><span class='badge real'>✅ 真能操作</span></td><td>失敗後真回備援值</td></tr><tr><td>6</td><td>Hedging 對沖（多路取最快）</td><td><span class='badge blocked'>⛔ blocked</span></td><td>本頁未模擬</td></tr><tr><td>7</td><td>Rate Limiter 限流</td><td><span class='badge blocked'>⛔ blocked</span></td><td>本頁未模擬（原版在 Polly.RateLimiting）</td></tr><tr><td>8</td><td>Reactive vs Proactive 策略分類</td><td><span class='badge sub'>🟡 子集</span></td><td>頁面白話說明，未做互動分類</td></tr><tr><td>9</td><td>Dependency Injection 整合（Polly.Extensions）</td><td><span class='badge blocked'>⛔ blocked</span></td><td>需 .NET DI 容器</td></tr><tr><td>10</td><td>Telemetry 遙測（Polly.Extensions）</td><td><span class='badge blocked'>⛔ blocked</span></td><td>需 .NET 診斷管線</td></tr><tr><td>11</td><td>Polly.Testing 測試支援</td><td><span class='badge blocked'>⛔ blocked</span></td><td>需 .NET 測試專案</td></tr><tr><td>12</td><td>Legacy v7 API（Polly 套件）</td><td><span class='badge blocked'>⛔ blocked</span></td><td>本頁只示意 v8</td></tr><tr><td>13</td><td>Chaos engineering 混沌工程（Simmy 等）</td><td><span class='badge sub'>🟡 子集</span></td><td>失敗率滑桿即簡化版故障注入</td></tr><tr><td>14</td><td>Thread-safe 流暢 API</td><td><span class='badge blocked'>⛔ blocked</span></td><td>JS 單執行緒無法示範 .NET 執行緒安全</td></tr><tr><td>15</td><td>NuGet 套件安裝（Polly.Core 等）</td><td><span class='badge blocked'>⛔ blocked</span></td><td>本任務不執行不安裝原版</td></tr><tr><td>16</td><td>Samples 範例專案</td><td><span class='badge mock'>🎭 mock示範</span></td><td>上方 C# 片段為文件示意，未執行</td></tr></table>
+<p class="small">想用真的：去原版 repo 下載／安裝。本頁只幫你先看懂它在幹嘛、核心概念怎麼運作。</p>
+</div><script>
+let cb={state:"Closed",fails:0,openedAt:0};let st={ok:0,fail:0,fb:0,blocked:0};
+const logEl=document.getElementById("log");let lines=[];
+function log(s){lines.push(s);if(lines.length>60)lines=lines.slice(-60);logEl.textContent=lines.join("\n");}
+function draw(){document.getElementById("cbState").textContent=cb.state==="Closed"?"Closed（正常放行）":cb.state==="Open"?"Open（跳閘中，快速失敗）":"HalfOpen（試探一次）";
+document.getElementById("stats").textContent=`成功 ${st.ok} / 失敗 ${st.fail} / 備援 ${st.fb} / 被斷路器擋 ${st.blocked}`;}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function fakeService(timeoutMs){
+ const failRate=+document.getElementById("fail").value/100;
+ const latency=100+Math.random()*900;
+ const work=(async()=>{await sleep(latency);if(Math.random()<failRate)throw new Error("HTTP 503（假服務抽風）");return "資料 OK（耗時 "+Math.round(latency)+"ms）";})();
+ return Promise.race([work,sleep(timeoutMs).then(()=>{throw new Error("Timeout 逾時 "+timeoutMs+"ms");})]);
+}
+async function callOnce(){
+ if(cb.state==="Open"){
+   if(Date.now()-cb.openedAt>4000){cb.state="HalfOpen";log("⏳ 冷卻結束，斷路器 HalfOpen：放一次試探");}
+   else{st.blocked++;log("⛔ 斷路器 Open：直接快速失敗，不打下游 → Fallback "+document.getElementById("fallback").value);st.fb++;draw();return;}
+ }
+ const retries=+document.getElementById("retries").value,mult=+document.getElementById("backoff").value,to=+document.getElementById("timeout").value;
+ for(let attempt=0;attempt<=retries;attempt++){
+  try{const r=await fakeService(to);log("✅ 第 "+(attempt+1)+" 次嘗試成功："+r);st.ok++;cb.fails=0;cb.state="Closed";draw();return;}
+  catch(e){log("❌ 第 "+(attempt+1)+" 次嘗試失敗："+e.message);
+   if(attempt<retries){const wait=Math.round(200*Math.pow(mult,attempt)*(0.8+Math.random()*0.4));log("   ↻ Retry 退避等待 "+wait+"ms（含隨機抖動 jitter）");await sleep(wait);}}
+ }
+ st.fail++;cb.fails++;
+ const thresh=+document.getElementById("cbThresh").value;
+ log("🛟 重試用完 → Fallback 備援值："+document.getElementById("fallback").value);st.fb++;
+ if(cb.state==="HalfOpen"||cb.fails>=thresh){cb.state="Open";cb.openedAt=Date.now();log("🔌 連續失敗達門檻，斷路器跳閘 Open（冷卻 4 秒）");}
+ draw();
+}
+async function callMany(){for(let i=0;i<10;i++){log("— 第 "+(i+1)+" 次呼叫 —");await callOnce();await sleep(150);}}
+function resetCB(){cb={state:"Closed",fails:0,openedAt:0};log("斷路器已重置 Closed");draw();}
+draw();
+</script></body></html>
